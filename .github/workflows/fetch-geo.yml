@@ -1,0 +1,38 @@
+name: Fetch OSM + SRTM Geodata
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/fetch_geo.py'
+
+permissions:
+  contents: write
+
+jobs:
+  geo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Pull OpenStreetMap + SRTM data
+        run: python tools/fetch_geo.py
+      - name: Commit baked geodata
+        run: |
+          git config user.name "katihar-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add data/katihar_geo.json
+          git commit -m "chore(geo): refresh OSM + SRTM geodata" || echo "no changes"
+          git push
+      - name: Summary
+        run: |
+          python - <<'EOF'
+          import json
+          d = json.load(open('data/katihar_geo.json'))
+          for k in ('roads','railways','rivers','water','places','landmarks','bridges'):
+              print(k, len(d.get(k, [])))
+          print('elevation', 'yes' if 'elevation' in d else 'no')
+          EOF
