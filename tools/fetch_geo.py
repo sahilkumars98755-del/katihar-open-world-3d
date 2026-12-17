@@ -31,7 +31,8 @@ EARTH_R = 6378137.0
 OVERPASS_ENDPOINTS = [
     "https://overpass-api.de/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
-    "https://overpass.osm.ch/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
 ]
 
 
@@ -43,21 +44,27 @@ def project(lat, lon):
 
 
 def overpass(query, label):
-    for attempt in range(3):
+    """Try every mirror; a 200 with zero elements is only trusted from a
+    planet-wide instance, never from a regional extract."""
+    for attempt in range(4):
         for url in OVERPASS_ENDPOINTS:
             try:
                 data = urllib.parse.urlencode({"data": query}).encode()
                 req = urllib.request.Request(
                     url, data=data,
                     headers={"User-Agent": "katihar-seemanchal-3d/1.0 (game geodata)"})
-                with urllib.request.urlopen(req, timeout=240) as r:
+                with urllib.request.urlopen(req, timeout=280) as r:
                     payload = json.loads(r.read().decode("utf-8", "replace"))
                 n = len(payload.get("elements", []))
                 print(f"[ok] {label}: {n} elements from {url}")
-                return payload.get("elements", [])
+                if n > 0:
+                    return payload.get("elements", [])
+                print(f"[warn] {label}: empty from {url}, trying next mirror",
+                      file=sys.stderr)
             except Exception as exc:                      # noqa: BLE001
                 print(f"[warn] {label} via {url}: {exc}", file=sys.stderr)
-                time.sleep(4)
+                time.sleep(3)
+        time.sleep(10 * (attempt + 1))
     print(f"[fail] {label}: no data", file=sys.stderr)
     return []
 
@@ -145,18 +152,37 @@ def fetch_srtm():
         return (vals[0] * (1 - tx) * (1 - ty) + vals[1] * tx * (1 - ty)
                 + vals[2] * (1 - tx) * ty + vals[3] * tx * ty)
 
-    W = H = 96
-    grid, lo, hi = [], 10 ** 9, -10 ** 9
+    W = H = 128
+    raw = []
     for j in range(H):
         lat = NORTH - (NORTH - SOUTH) * j / (H - 1)
         for i in range(W):
             lon = WEST + (EAST - WEST) * i / (W - 1)
             v = sample(lat, lon)
-            v = 30.0 if v is None else v
-            lo, hi = min(lo, v), max(hi, v)
-            grid.append(int(round(v)))
-    print(f"[ok] elevation grid {W}x{H} range {lo:.0f}..{hi:.0f} m")
-    return {"w": W, "h": H, "min": int(lo), "max": int(hi), "data": grid}
+            raw.append(30.0 if v is None else v)
+
+    # drop SRTM spikes, then smooth so the flood plain reads as gentle ground
+    ordered = sorted(raw)
+    lo = ordered[int(len(ordered) * 0.01)]
+    hi = ordered[int(len(ordered) * 0.995)]
+    raw = [min(max(v, lo), hi) for v in raw]
+    for _ in range(2):
+        sm = list(raw)
+        for j in range(H):
+            for i in range(W):
+                acc, cnt = 0.0, 0
+                for dj in (-1, 0, 1):
+                    for di in (-1, 0, 1):
+                        jj, ii = j + dj, i + di
+                        if 0 <= jj < H and 0 <= ii < W:
+                            acc += raw[jj * W + ii]
+                            cnt += 1
+                sm[j * W + i] = acc / cnt
+        raw = sm
+
+    grid = [int(round(v)) for v in raw]
+    print(f"[ok] elevation grid {W}x{H} range {min(grid)}..{max(grid)} m")
+    return {"w": W, "h": H, "min": min(grid), "max": max(grid), "data": grid}
 
 
 # ---------------------------------------------------------------------- main
@@ -178,15 +204,19 @@ def main():
   way["highway"~"^(tertiary)$"]["name"]({SOUTH},{WEST},{NORTH},{EAST});
 );
 out geom;"""
-    rail_q = f"""[out:json][timeout:240];
+    rail_q = f"""[out:json][timeout:280];
 (
-  way["railway"="rail"]({SOUTH},{WEST},{NORTH},{EAST});
+  way["railway"~"^(rail|narrow_gauge|light_rail)$"]({SOUTH},{WEST},{NORTH},{EAST});
 );
 out geom;"""
-    water_q = f"""[out:json][timeout:240];
+    river_q = f"""[out:json][timeout:280];
 (
-  way["waterway"="river"]({SOUTH},{WEST},{NORTH},{EAST});
-  way["natural"="water"]["water"~"^(river|lake)$"]({SOUTH},{WEST},{NORTH},{EAST});
+  way["waterway"~"^(river|canal)$"]({SOUTH},{WEST},{NORTH},{EAST});
+);
+out geom;"""
+    water_q = f"""[out:json][timeout:280];
+(
+  way["natural"="water"]["water"~"^(river|lake|reservoir)$"]({SOUTH},{WEST},{NORTH},{EAST});
 );
 out geom;"""
     places_q = f"""[out:json][timeout:240];
@@ -216,14 +246,16 @@ out geom;"""
     out["railways"] = rails
 
     rivers, water = [], []
+    for el in overpass(river_q, "rivers"):
+        poly = way_to_poly(el, 2.5)
+        if poly:
+            t = el.get("tags", {})
+            rivers.append({"n": t.get("name", ""), "p": poly,
+                           "k": t.get("waterway", "river")})
     for el in overpass(water_q, "water"):
         poly = way_to_poly(el, 2.5)
-        if not poly:
-            continue
-        t = el.get("tags", {})
-        if t.get("waterway") == "river":
-            rivers.append({"n": t.get("name", ""), "p": poly})
-        else:
+        if poly:
+            t = el.get("tags", {})
             water.append({"n": t.get("name", ""), "p": poly})
     out["rivers"] = rivers
     out["water"] = water
