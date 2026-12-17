@@ -7,13 +7,14 @@ Purnia. Built from **real OpenStreetMap + SRTM geodata**, shipped two ways:
 | Format | Where | How to play |
 | --- | --- | --- |
 | **Installable Android APK** | [Releases → `apk-latest`](https://github.com/sahilkumars98755-del/katihar-open-world-3d/releases/tag/apk-latest) | Open the link on your phone, download `katihar-seemanchal-3d.apk`, allow "install from unknown sources", install, play. |
-| **Instant browser build** | `docs/index.html` · [Google Drive copy](https://drive.google.com/file/d/1kFrGhrROCCD87h5Lf69BYi7H51MXjTg3/view) | Open the single HTML file on any phone browser. No install, no server, no network needed. |
+| **Instant browser build** | **[Play now](https://sahilkumars98755-del.github.io/katihar-open-world-3d/)** · `docs/index.html` · [Google Drive copy](https://drive.google.com/file/d/1kFrGhrROCCD87h5Lf69BYi7H51MXjTg3/view) | Open the link or the single HTML file on any phone browser. No install, no server, no network needed. |
 
 Story & Mission Bible: [Google Doc](https://docs.google.com/document/d/1MF0EPqMBH-rQvXIhPxmpIq43lrV5VbSl-H96txHFggQ/edit).
 
-To serve the browser build from a phone-friendly URL, enable GitHub Pages
-(Settings → Pages → Source: GitHub Actions) and run the
-*Deploy Browser Build* workflow once.
+GitHub Pages serves `docs/` at
+<https://sahilkumars98755-del.github.io/katihar-open-world-3d/> — every push
+rebuilds it. The `Deploy Browser Build` workflow is a manual alternative that
+rebuilds `docs/index.html` from `web/` before publishing.
 
 Both builds share the same world, story, vehicles and weather modes.
 
