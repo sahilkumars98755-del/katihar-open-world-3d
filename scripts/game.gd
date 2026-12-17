@@ -134,7 +134,7 @@ func _setup_environment() -> void:
 
 
 func _setup_player() -> void:
-	var start: Vector3 = world.anchors["jct"] + Vector3(-16, 0, 22)
+	var start: Vector3 = world.anchors["jct"] + Vector3(15.7, 0, 114.2)
 	player = Player.new()
 	player.name = "Rathi"
 	player.position = Vector3(start.x, _h(start.x, start.z) + 1.2, start.z)
@@ -143,8 +143,8 @@ func _setup_player() -> void:
 
 func _setup_vehicles() -> void:
 	var jct: Vector3 = world.anchors["jct"]
-	_spawn_vehicle("suv", jct + Vector3(-24, 0, 26), 0.5)
-	_spawn_vehicle("bike", jct + Vector3(-30, 0, 16), 1.2)
+	_spawn_vehicle("suv", jct + Vector3(8.0, 0, 107.0), 0.5)
+	_spawn_vehicle("bike", jct + Vector3(22.0, 0, 118.0), 1.2)
 	_spawn_vehicle("auto", world.anchors["bazar_samiti"] + Vector3(12, 0, 6), 2.4)
 	_spawn_vehicle("suv", world.anchors["manihari_ghat"] + Vector3(-10, 0, 8), 3.0)
 	_spawn_vehicle("bike", world.anchors["kursela"] + Vector3(6, 0, -10), 0.2)

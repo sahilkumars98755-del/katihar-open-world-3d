@@ -252,8 +252,10 @@ func _river_width(n: String) -> float:
 	var l := n.to_lower()
 	if l.find("ganga") >= 0 or l.find("ganges") >= 0:
 		return 46.0
-	if l.find("kosi") >= 0:
-		return 30.0
+	if l.find("kosi") >= 0 or l.find("koshi") >= 0:
+		if l.find("river") >= 0 or l.length() <= 8:
+			return 30.0
+		return 8.0
 	if l.find("mahananda") >= 0 or l.find("sona") >= 0:
 		return 18.0
 	return 12.0
@@ -280,7 +282,14 @@ func _build_water() -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for w in geo.water:
 		var pts: PackedVector2Array = w["pts"]
-		if pts.size() < 3:
+		if pts.size() < 3 or pts.size() > 60:
+			continue
+		var bmin := Vector2(1e9, 1e9)
+		var bmax := Vector2(-1e9, -1e9)
+		for p in pts:
+			bmin = Vector2(minf(bmin.x, p.x), minf(bmin.y, p.y))
+			bmax = Vector2(maxf(bmax.x, p.x), maxf(bmax.y, p.y))
+		if bmax.x - bmin.x > 150.0 or bmax.y - bmin.y > 150.0:
 			continue
 		var c := Vector2.ZERO
 		for p in pts:

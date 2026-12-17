@@ -270,24 +270,24 @@ func nearest_road_point(p: Vector2) -> Vector2:
 static func road_width(cls: String) -> float:
 	match cls:
 		"motorway", "trunk":
-			return 11.0
-		"primary":
 			return 9.0
-		"secondary":
+		"primary":
 			return 7.0
+		"secondary":
+			return 5.5
 		"tertiary":
-			return 5.0
-		_:
 			return 4.0
+		_:
+			return 3.0
 
 
 static func road_color(cls: String) -> Color:
 	match cls:
 		"motorway", "trunk":
-			return Color(0.16, 0.16, 0.18)
+			return Color(0.085, 0.085, 0.095)
 		"primary":
-			return Color(0.19, 0.19, 0.21)
+			return Color(0.10, 0.10, 0.11)
 		"secondary":
-			return Color(0.23, 0.22, 0.21)
+			return Color(0.13, 0.12, 0.115)
 		_:
-			return Color(0.28, 0.26, 0.23)
+			return Color(0.17, 0.16, 0.14)
