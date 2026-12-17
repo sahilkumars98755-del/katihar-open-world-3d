@@ -1,0 +1,161 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.3-stable
+  GODOT_BIN: Godot_v4.3-stable_linux.x86_64
+  EXPORT_NAME: Android
+  APK_NAME: katihar-seemanchal-3d.apk
+
+jobs:
+  build-apk:
+    name: Godot 4 · Android debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK command line tools
+        run: |
+          set -e
+          sudo mkdir -p /usr/local/lib/android-sdk/cmdline-tools
+          cd /tmp
+          curl -sSLo cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          sudo unzip -q cmdline-tools.zip -d /usr/local/lib/android-sdk/cmdline-tools
+          sudo mv /usr/local/lib/android-sdk/cmdline-tools/cmdline-tools /usr/local/lib/android-sdk/cmdline-tools/latest
+          sudo chown -R "$USER" /usr/local/lib/android-sdk
+          echo "ANDROID_SDK_ROOT=/usr/local/lib/android-sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=/usr/local/lib/android-sdk" >> "$GITHUB_ENV"
+          export PATH="/usr/local/lib/android-sdk/cmdline-tools/latest/bin:$PATH"
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager --install "platform-tools" "build-tools;34.0.0" "platforms;android-34" > /dev/null
+          ls /usr/local/lib/android-sdk/build-tools/34.0.0/apksigner
+
+      - name: Install Godot ${{ env.GODOT_VERSION }} + export templates
+        run: |
+          set -e
+          cd /tmp
+          curl -sSLo godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip
+          sudo mv "Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          sudo chmod +x /usr/local/bin/godot
+          curl -sSLo templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+          unzip -q templates.tpz -d /tmp/tpl
+          mv /tmp/tpl/templates "$HOME/.local/share/godot/export_templates/4.3.stable"
+          ls "$HOME/.local/share/godot/export_templates/4.3.stable/android_debug.apk"
+          godot --version
+
+      - name: Configure Godot editor settings (SDK, JDK, debug keystore)
+        run: |
+          set -e
+          mkdir -p "$HOME/.config/godot" "$HOME/.android"
+          keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android \
+            -keystore "$HOME/.android/debug.keystore" -storepass android \
+            -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
+          cat > "$HOME/.config/godot/editor_settings-4.3.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
+          export/android/debug_keystore = "$HOME/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          export/android/debug_keystore_align = "androiddebugkey"
+          export/android/force_system_user = false
+          EOF
+          cat "$HOME/.config/godot/editor_settings-4.3.tres"
+
+      - name: Import project resources
+        run: |
+          set -e
+          godot --headless --editor --quit-after 40 2>&1 | tee /tmp/import.log || true
+          if grep -q "SCRIPT ERROR" /tmp/import.log; then
+            echo "::error::GDScript parse/compile errors during import"
+            grep -A3 "SCRIPT ERROR" /tmp/import.log
+            exit 1
+          fi
+          echo "import clean"
+
+      - name: Verify baked geodata is present
+        run: |
+          set -e
+          test -s data/katihar_geo.json || { echo "::error::data/katihar_geo.json missing"; exit 1; }
+          python3 - <<'PY'
+          import json
+          d = json.load(open('data/katihar_geo.json'))
+          roads = len(d.get('roads', []))
+          print(f"roads={roads} rail={len(d.get('railways', []))} "
+                f"rivers={len(d.get('rivers', []))} places={len(d.get('places', []))}")
+          assert roads > 100, "OSM road data looks empty"
+          assert 'elevation' in d, "SRTM elevation missing"
+          PY
+
+      - name: Export debug APK
+        run: |
+          set -e
+          mkdir -p build
+          godot --headless --export-debug "$EXPORT_NAME" "build/$APK_NAME" 2>&1 | tee /tmp/export.log
+          test -f "build/$APK_NAME" || { echo "::error::APK was not produced"; exit 1; }
+          ls -lh "build/$APK_NAME"
+
+      - name: Verify APK (signature, ABI, package id)
+        run: |
+          set -e
+          BT="$ANDROID_SDK_ROOT/build-tools/34.0.0"
+          "$BT/apksigner" verify --print-certs "build/$APK_NAME"
+          "$BT/aapt2" dump badging "build/$APK_NAME" | head -3
+          unzip -l "build/$APK_NAME" | grep -q "assets/data/katihar_geo.json" \
+            || { echo "::error::geodata not packaged in APK"; exit 1; }
+          unzip -l "build/$APK_NAME" | grep -q "lib/arm64-v8a/libgodot_android.so" \
+            || { echo "::error::arm64 native library missing"; exit 1; }
+          echo "APK verified"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: katihar-seemanchal-3d-apk
+          path: build/${{ env.APK_NAME }}
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="apk-latest"
+          TITLE="Katihar: Seemanchal 3D — Android APK"
+          NOTES="Installable debug APK built by GitHub Actions from \`${GITHUB_SHA:0:7}\`.
+          Download the .apk on your phone and install it (allow install from unknown sources).
+
+          * Godot 4.3 Mobile (GL Compatibility), arm64-v8a + armeabi-v7a
+          * World built from real OpenStreetMap + SRTM data (Katihar, Manihari, Kursela, Korha, Pranpur, Barsoi, Purnia)
+          * Run [#${{ github.run_number }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
+          gh release view "$TAG" > /dev/null 2>&1 \
+            && gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" \
+            || gh release create "$TAG" --title "$TITLE" --notes "$NOTES" --latest=false
+          gh release upload "$TAG" "build/$APK_NAME" --clobber
+          echo "Release: ${{ github.server_url }}/${{ github.repository }}/releases/tag/$TAG"

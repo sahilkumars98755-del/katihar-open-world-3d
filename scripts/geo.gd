@@ -145,10 +145,10 @@ func _poly(entry: Variant) -> PackedVector2Array:
 func _init_bounds() -> void:
 	var a := project(north, west)
 	var b := project(south, east)
-	x_min = min(a.x, b.x)
-	x_max = max(a.x, b.x)
-	z_min = min(a.y, b.y)
-	z_max = max(a.y, b.y)
+	x_min = minf(a.x, b.x)
+	x_max = maxf(a.x, b.x)
+	z_min = minf(a.y, b.y)
+	z_max = maxf(a.y, b.y)
 
 
 func _fallback_elev() -> void:
@@ -164,8 +164,8 @@ func _fallback_elev() -> void:
 func height_at(x: float, z: float) -> float:
 	if gw < 2 or gh < 2:
 		return 0.0
-	var u := (x - x_min) / max(0.001, x_max - x_min)
-	var v := (z - z_min) / max(0.001, z_max - z_min)
+	var u := (x - x_min) / maxf(0.001, x_max - x_min)
+	var v := (z - z_min) / maxf(0.001, z_max - z_min)
 	u = clampf(u, 0.0, 0.999)
 	v = clampf(v, 0.0, 0.999)
 	var fx := u * float(gw - 1)
@@ -182,11 +182,11 @@ func height_at(x: float, z: float) -> float:
 
 
 func grid_x(i: int) -> float:
-	return lerpf(x_min, x_max, float(i) / float(max(1, gw - 1)))
+	return lerpf(x_min, x_max, float(i) / float(maxi(1, gw - 1)))
 
 
 func grid_z(j: int) -> float:
-	return lerpf(z_min, z_max, float(j) / float(max(1, gh - 1)))
+	return lerpf(z_min, z_max, float(j) / float(maxi(1, gh - 1)))
 
 
 func world_center() -> Vector3:
