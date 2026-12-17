@@ -6,8 +6,14 @@ Purnia. Built from **real OpenStreetMap + SRTM geodata**, shipped two ways:
 
 | Format | Where | How to play |
 | --- | --- | --- |
-| **Installable Android APK** | [Releases → `apk-latest`](../../releases/tag/apk-latest) | Open the link on your phone, download the `.apk`, allow "install from unknown sources", install, play. |
-| **Instant browser build** | `docs/index.html` (also on Google Drive) | Open the single HTML file on any phone browser. No install, no server, no network needed. |
+| **Installable Android APK** | [Releases → `apk-latest`](https://github.com/sahilkumars98755-del/katihar-open-world-3d/releases/tag/apk-latest) | Open the link on your phone, download `katihar-seemanchal-3d.apk`, allow "install from unknown sources", install, play. |
+| **Instant browser build** | `docs/index.html` · [Google Drive copy](https://drive.google.com/file/d/1kFrGhrROCCD87h5Lf69BYi7H51MXjTg3/view) | Open the single HTML file on any phone browser. No install, no server, no network needed. |
+
+Story & Mission Bible: [Google Doc](https://docs.google.com/document/d/1MF0EPqMBH-rQvXIhPxmpIq43lrV5VbSl-H96txHFggQ/edit).
+
+To serve the browser build from a phone-friendly URL, enable GitHub Pages
+(Settings → Pages → Source: GitHub Actions) and run the
+*Deploy Browser Build* workflow once.
 
 Both builds share the same world, story, vehicles and weather modes.
 

@@ -1460,5 +1460,22 @@ startChapter(0);
 requestAnimationFrame(frame);
 setTimeout(function () { hud.loader.classList.add('hide'); }, 350);
 setTimeout(function () { if (hud.loader.parentNode) hud.loader.parentNode.removeChild(hud.loader); }, 1200);
-window.KATIHAR = { scene: scene, camera: camera, player: player, setMode: setMode, story: STORY, A: A, heightAt: heightAt };
+window.KATIHAR = {
+  scene: scene, camera: camera, player: player, setMode: setMode, story: STORY, A: A, heightAt: heightAt,
+  // small test hooks (also handy for debugging on a phone via remote console)
+  state: function () {
+    return {
+      chapter: mission.chapter, step: mission.step, state: mission.state,
+      chase: !!mission.chase, marker: !!markerGroup, driving: !!driving,
+      objective: hud.objective.textContent
+    };
+  },
+  skip: function () { cut.skip = true; },
+  teleport: function (x, z) {
+    player.x = x; player.z = z;
+    player.group.position.set(x, heightAt(x, z) + 1, z);
+  },
+  markerPos: function () { return markerGroup ? [markerGroup.position.x, markerGroup.position.z] : null; },
+  chasePos: function () { return mission.chase ? [mission.chase.group.position.x, mission.chase.group.position.z] : null; }
+};
 })();
